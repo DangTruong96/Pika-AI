@@ -8,12 +8,15 @@ The interface is in Vietnamese.
 
 ## Status
 
-**v2.0.1 (November 2026) — maintained.** This release fixes
-prompt-template substitution corrupting user text (`$` patterns and
-placeholder-like text in prompts); see [CHANGELOG.md](CHANGELOG.md).
-v2.0.0 added five new tools (ten in total), switched the app to a
-bring-your-own-key model, migrated to the current Gemini image models,
-and added a unit-test suite.
+**v2.0.3 (November 2026) — maintained.** This release removes 27 dead
+prompt templates that no code path ever fetched (see
+[CHANGELOG.md](CHANGELOG.md)); all 44 live templates are untouched, so
+no prompt sent to the model changes. v2.0.2 fixed extract-panel crashes
+on image-less model responses and kept typed API errors intact; v2.0.1
+fixed prompt-template substitution corrupting user text (`$` patterns
+and placeholder-like text in prompts). v2.0.0 added five new tools (ten
+in total), switched the app to a bring-your-own-key model, migrated to
+the current Gemini image models, and added a unit-test suite.
 
 **Live demo:** https://dangtruong96.github.io/Pika-AI/ — the demo runs
 entirely in your browser; paste your own Gemini API key (see below) to

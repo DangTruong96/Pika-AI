@@ -4,6 +4,49 @@ All notable changes to Pika AI are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 semantic versioning.
 
+## [2.0.3] — 2026-11-28
+
+### Fixed
+
+- **27 dead prompt templates removed (`prompts/`, 87,488 bytes).**
+  No code path ever fetched them — `getPrompt()` only ever requests 44
+  of the 71 files in `prompts/` — yet `copy-prompts` shipped all of them
+  into `dist/prompts/` on every build, and the README invites re-tuning
+  tools by editing templates, so editing e.g.
+  `generateScannedDocument.txt` to tune Scan changed nothing (Scan
+  reads `documentScan.txt`). Removed: superseded engine/core versions
+  (`identityCoreV17_5`, `identityCoreV60`, `superResolutionEngineV2_0`,
+  `unificationEngineV2_0`, `photorealisticLightingEngineV1_0`,
+  `physicalInteractionEngineV4_0`, `forensicReconstructionEngineV5_0`,
+  `bodyformAndSilhouetteIntegrityV1_0`, `idphoto_forensic`,
+  `idphoto_identity` and their newborn variants), files of removed
+  features (`generateScannedDocument` /
+  `generateScannedDocumentWithCorners` — Scan has no corner UI;
+  `photoshootCriticalDirectiveStyleFile` — the style file is deliberately
+  never sent to the model; `generateRefinedPrompt`,
+  `generateReconstructedImage`, `compositeImageGeneration`,
+  `compositeRestorationAddendum`, `compositeScriptGeneration`,
+  `creativePromptInsert`, `photoshootRestorationAddendum`), three
+  one-click prompts whose text now lives in `translations/`
+  (`oneClickAutoEnhancePrompt`, `oneClickRestoreModernPrompt`,
+  `adjustmentUpscale8KPrompt`), and `foundationalRestorationAddendum`
+  (only ever used as a replacement key, never fetched as a file) —
+  including eight 0-byte placeholder files. All 44 live templates are
+  untouched; no prompt sent to the model changes.
+- **README status section was stale (`README.md`).** It still announced
+  v2.0.1 as the current release while the app was at v2.0.2. Now tracks
+  the shipped version.
+- Regression tests added: `tests/promptInventory.test.ts` (every
+  `getPrompt()` path exists; every file in `prompts/` is fetched by some
+  code path; every placeholder in every live template is supplied by its
+  call site and every supplied key is used) and
+  `tests/promptTemplateFuzz.test.ts` (3,000-trial property fuzz of
+  `applyReplacements` against an independent char-scan reference).
+  Suite: 48 → 54 tests. Verified with `npm test`, `tsc --noEmit` and a
+  production build with `VITE_BASE=/Pika-AI/`; the deployed demo was
+  republished from this build. Live Gemini behavior is unchanged in
+  scope (no API key exists in the development environment, by design).
+
 ## [2.0.2] — 2026-11-16
 
 ### Fixed
