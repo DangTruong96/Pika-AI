@@ -4,7 +4,7 @@
 */
 
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import { dataURLtoFile, RateLimitError, APIError, NetworkError, InvalidInputError, ContentSafetyError, ModelExecutionError, MissingApiKeyError, generateCreativePrompt, type GroundingChunk } from '../services/geminiService';
+import { urlToFile, RateLimitError, APIError, NetworkError, InvalidInputError, ContentSafetyError, ModelExecutionError, MissingApiKeyError, generateCreativePrompt, type GroundingChunk } from '../services/geminiService';
 import { useTranslation } from '../contexts/LanguageContext';
 import type { TranslationKey } from '../translations';
 import { TABS_CONFIG } from '../components/EditorSidebar';
@@ -198,39 +198,6 @@ export const usePika = () => {
     return { x: naturalX, y: naturalY };
   }, []);
 
-  const handleSelectFromViewer = useCallback(async (url: string, index: number) => {
-    setFullscreenViewerState(s => ({ ...s, isOpen: false }));
-    const file = dataURLtoFile(url, `selected-${Date.now()}.png`);
-    
-    if (fullscreenViewerState.type === 'extract') {
-      // Logic to use extracted item will be handled here, possibly via another hook
-      // For now, let's assume it adds to studio outfits
-      setToolboxState(s => ({ ...s, activeTab: 'studio' }));
-      // This will be passed to studioManager later
-      // studioManager.handleStudioAddOutfitFile(file);
-      return;
-    }
-
-    if (fullscreenViewerState.context?.isNewSession) {
-      await handleImageUpload(file);
-      if (viewerItems.length > 1) {
-          resultsManager.setResultsState(s => ({
-              ...s,
-              items: viewerItems.map(i => i.url),
-              persistentItems: viewerItems.map(i => i.url),
-              baseHistoryIndex: 0,
-          }));
-          setIsHistoryExpanded(true);
-      }
-    } else {
-      const baseIndex = resultsState.baseHistoryIndex ?? historyIndex;
-      const thumbnailUrl = await createThumbnail(file);
-      const newItem: HistoryItem = { file, url, thumbnailUrl, transform: { ...initialTransformState } };
-      historyDispatch({ type: 'SET_FROM_RESULT', payload: { baseIndex, item: newItem } });
-      clearAllResults();
-    }
-  }, [handleImageUpload, historyDispatch, historyIndex, resultsState.baseHistoryIndex, fullscreenViewerState, viewerItems, resultsManager, clearAllResults, setFullscreenViewerState, setIsHistoryExpanded, setToolboxState]);
-
   const studioSubjects = useMemo(() => {
     if (!currentHistoryItem) return [];
     return currentHistoryItem.studioSubjects ?? [currentHistoryItem.file];
@@ -275,6 +242,44 @@ export const usePika = () => {
       setToolboxState(s => ({...s, activeTab: 'studio'}));
       studioManager.handleStudioAddOutfitFile(file);
   }, [studioManager, setToolboxState]);
+
+  const handleSelectFromViewer = useCallback(async (url: string, index: number) => {
+    setFullscreenViewerState(s => ({ ...s, isOpen: false }));
+    try {
+      // Viewer URLs are data: URLs for generated results but blob: object
+      // URLs for history and extracted items — dataURLtoFile only
+      // understands data: URLs and used to return a silent 0-byte File
+      // for blob: URLs, which then failed thumbnail decoding and killed
+      // the selection as an unhandled rejection.
+      const file = await urlToFile(url, `selected-${Date.now()}.png`);
+
+      if (fullscreenViewerState.type === 'extract') {
+        handleUseExtractedAsOutfit(file);
+        return;
+      }
+
+      if (fullscreenViewerState.context?.isNewSession) {
+        await handleImageUpload(file);
+        if (viewerItems.length > 1) {
+            resultsManager.setResultsState(s => ({
+                ...s,
+                items: viewerItems.map(i => i.url),
+                persistentItems: viewerItems.map(i => i.url),
+                baseHistoryIndex: 0,
+            }));
+            setIsHistoryExpanded(true);
+        }
+      } else {
+        const baseIndex = resultsState.baseHistoryIndex ?? historyIndex;
+        const thumbnailUrl = await createThumbnail(file);
+        const newItem: HistoryItem = { file, url, thumbnailUrl, transform: { ...initialTransformState } };
+        historyDispatch({ type: 'SET_FROM_RESULT', payload: { baseIndex, item: newItem } });
+        clearAllResults();
+      }
+    } catch (err) {
+      handleApiError(err, 'errorFailedToProcessImage');
+    }
+  }, [handleImageUpload, historyDispatch, historyIndex, resultsState.baseHistoryIndex, fullscreenViewerState, viewerItems, resultsManager, clearAllResults, setFullscreenViewerState, setIsHistoryExpanded, handleUseExtractedAsOutfit, handleApiError]);
   
   const adjustmentsManager = useAdjustments(sharedHookProps);
   const idPhotoManager = useIdPhoto(sharedHookProps);

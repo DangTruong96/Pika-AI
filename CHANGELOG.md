@@ -4,6 +4,49 @@ All notable changes to Pika AI are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 semantic versioning.
 
+## [2.0.4] — 2026-12-10
+
+### Fixed
+
+- **Fullscreen viewer "Select" was a dead button for history and
+  extracted items on mobile (`hooks/usePika.ts`,
+  `services/geminiService.ts`).** The viewer hands the select handler
+  the URL of the item on screen, but history items and extracted items
+  are `blob:` object URLs (`URL.createObjectURL`), not `data:` URLs —
+  and `dataURLtoFile` only understood `data:` URLs, silently returning
+  an empty 0-byte File for anything else. Two user-visible failures
+  followed: (1) selecting a history item built that empty file, then
+  thumbnail decoding rejected on it and the selection died as an
+  unhandled rejection — the viewer closed, nothing was selected, no
+  error was shown; (2) selecting an extracted item never reached the
+  outfit handler at all — the branch only switched to the Studio tab
+  and dropped the file (the unwired code even carried a "for now,
+  let's assume" comment). New `urlToFile()` resolves both `data:` URLs
+  (existing path) and `blob:` URLs (via fetch) and throws on anything
+  else instead of manufacturing an empty file; `dataURLtoFile` itself
+  now throws on a non-`data:` URL; the extract branch calls the outfit
+  handler, and the whole selection is wrapped so a failure surfaces as
+  a proper error message instead of silence. Labels are unchanged
+  ("Dùng" / "Lấy làm đồ") — they now do what they promise.
+- **A transient rate limit mid-batch re-generated already-finished
+  images (`services/geminiService.ts`).** `generateImageFromText`
+  wrapped its whole sequential loop in one `withErrorHandling`, so a
+  429 on image 3 of 4 discarded images 1–2 and regenerated the full
+  batch on retry (up to 3 attempts × N paid generations for N
+  requested images). Each image now gets its own retry scope, so only
+  the failed image is re-issued: a 429 on image 3 of 3 costs 4
+  `generateContent` calls instead of 6.
+- Regression tests added: `tests/viewerSelect.test.ts` (8 tests:
+  `dataURLtoFile` throws on `blob:`/`https:` URLs instead of returning
+  an empty File, `urlToFile` resolves `blob:` URLs with bytes + type
+  and passes `data:` URLs through without fetching, per-image retry
+  call count). 5 of the 8 fail on the old code (the 429 test measured
+  exactly 6 calls vs the expected 4). Suite: 54 → 62 tests. Verified
+  with `npm test`, `tsc --noEmit` and a production build with
+  `VITE_BASE=/Pika-AI/`; the deployed demo was republished from this
+  build. Live Gemini behavior is unchanged in scope (no API key exists
+  in the development environment, by design).
+
 ## [2.0.3] — 2026-11-28
 
 ### Fixed
